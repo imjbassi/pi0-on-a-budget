@@ -57,6 +57,7 @@ uint8_t joint = 0;
 
 void printHelp() {
   Serial.println(F("keys: 1-4 select joint | a/d jog -1/+1 | z/c jog -5/+5"));
+  Serial.println(F("      s/w shoulder+elbow -1/+1 | q/e shoulder+elbow -5/+5"));
   Serial.println(F("      n mark MIN | x mark MAX | h go to 90 | p print arrays"));
 }
 
@@ -160,6 +161,10 @@ void loop() {
     case 'd': jog(+1); break;
     case 'z': jog(-5); break;
     case 'c': jog(+5); break;
+    case 's': jogCoupled(-1); break;
+    case 'w': jogCoupled(+1); break;
+    case 'q': jogCoupled(-5); break;
+    case 'e': jogCoupled(+5); break;
     case 'h': jog(90 - angle[joint]); break;
     case 'n':
       markedMin[joint] = angle[joint];

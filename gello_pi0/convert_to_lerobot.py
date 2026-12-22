@@ -7,7 +7,7 @@ Runs inside openpi's uv environment in WSL (needs openpi's pinned LeRobot):
     cd ~/projects/openpi
     uv run python -m gello_pi0.convert_to_lerobot \
         --episodes /mnt/d/pi0-on-a-budget-runs/fake_episodes \
-        --robot-config config/robot_fake.json --name gello_fake
+        --robot-config "$GELLO_REPO/config/robot_fake.json" --name gello_fake
 
 Writes two datasets under $HF_LEROBOT_HOME:
     local/<name>          training episodes

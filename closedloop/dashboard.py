@@ -122,9 +122,15 @@ class _DashboardHandler(BaseHTTPRequestHandler):
         if self.path != "/api/control":
             self._send(404, "text/plain; charset=utf-8", b"not found")
             return
+        # Cross-site pages cannot send this content type without a CORS preflight.
+        if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+            self._send(415, "application/json", b'{"accepted":false}')
+            return
         try:
             length = min(int(self.headers.get("Content-Length", "0")), 4096)
             payload = json.loads(self.rfile.read(length) or b"{}")
+            if not isinstance(payload, dict):
+                raise ValueError("body must be a JSON object")
             action = payload.get("action")
             if action not in ("toggle_pause", "e_stop", "success", "failure"):
                 raise ValueError("unknown action")

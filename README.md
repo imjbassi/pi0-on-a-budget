@@ -83,7 +83,7 @@ split and is how open-loop and closed-loop results get compared per condition.
 ### 2. Convert + check (WSL)
 ```
 bash wsl/setup_openpi.sh                  # once
-bash wsl/run.sh python -m gello_pi0.convert_to_lerobot --episodes /mnt/d/pi0-on-a-budget-runs/episodes --robot-config config/robot.json --name gello
+bash wsl/run.sh python -m gello_pi0.convert_to_lerobot --episodes /mnt/d/pi0-on-a-budget-runs/episodes --robot-config "$PWD/config/robot.json" --name gello
 bash wsl/run.sh python -m gello_pi0.run norm-stats --config-name gello_lora
 bash wsl/run.sh python -m gello_pi0.loadback_check --config gello_lora
 ```
@@ -175,7 +175,7 @@ From **PowerShell**, change directory with `Set-Location` (`cd /d` is Command
 Prompt syntax), then start the RTX server:
 
 ```powershell
-Set-Location "C:\Users\jaive.DESKTOP-3TNM9JL\Desktop\pi0-on-a-budget"
+Set-Location "C:\path\to\pi0-on-a-budget"
 wsl bash wsl/run.sh python -m gello_pi0.run serve --port 8000 policy:checkpoint --policy.config gello_fake_base --policy.dir /mnt/d/pi0-on-a-budget-runs/shadow/pi0_fast_gello_fake
 ```
 

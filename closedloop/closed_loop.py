@@ -289,15 +289,19 @@ def run_shadow_policy(args, follower, camera, policy, robot, dashboard):
                 t0 = time.perf_counter()
                 chunk_model = np.asarray(policy.infer(obs)["actions"], dtype=np.float64)
                 latency = time.perf_counter() - t0
-                chunk_deg = robot.model_to_deg(chunk_model, clamp=True)
                 inference_count += 1
-                dashboard.update(
-                    latency_ms=round(latency * 1000),
-                    frame_age_ms=round((t0 - frame_mono) * 1000),
-                    target_deg=np.round(chunk_deg[0], 2).tolist(),
-                    action_chunk_deg=np.round(chunk_deg, 2).tolist(),
-                    inferences=inference_count)
-                dashboard.add_event(f"RTX {inference_count}", elapsed)
+                if np.isfinite(chunk_model).all():
+                    chunk_deg = robot.model_to_deg(chunk_model, clamp=True)
+                    dashboard.update(
+                        latency_ms=round(latency * 1000),
+                        frame_age_ms=round((t0 - frame_mono) * 1000),
+                        target_deg=np.round(chunk_deg[0], 2).tolist(),
+                        action_chunk_deg=np.round(chunk_deg, 2).tolist(),
+                        inferences=inference_count)
+                    dashboard.add_event(f"RTX {inference_count}", elapsed)
+                else:
+                    dashboard.update(latency_ms=round(latency * 1000), inferences=inference_count)
+                    dashboard.add_event("non-finite action", elapsed, "pink")
 
             if elapsed >= args.max_trial_s:
                 dashboard.update(status="COMPLETE", outcome="shadow_complete")
@@ -410,6 +414,13 @@ def run_trial(args, index, follower, camera, policy, robot, out_root, keys=key_p
             t0 = time.perf_counter()
             chunk_model = np.asarray(policy.infer(obs)["actions"], dtype=np.float64)
             latency = time.perf_counter() - t0
+            if not np.isfinite(chunk_model).all():
+                # NaN/inf passes through np.clip and would reach the servos: hold and stop.
+                print("\n[FAIL] policy returned a non-finite action; holding and aborting the trial")
+                outcome = "aborted"
+                if dashboard:
+                    dashboard.add_event("non-finite action", elapsed, "pink")
+                break
             chunk_deg = robot.model_to_deg(chunk_model, clamp=True)
             queue = list(chunk_deg[: args.replan_steps])
             n = len(inference_log)

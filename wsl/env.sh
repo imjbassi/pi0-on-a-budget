@@ -2,7 +2,7 @@
 #
 # Keeps large files (model weights, datasets, checkpoints) on D: — the Ubuntu
 # virtual disk lives on C:, which has ~40 GB free.
-export GELLO_REPO="/mnt/c/Users/jaive.DESKTOP-3TNM9JL/Desktop/pi0-on-a-budget"
+export GELLO_REPO="${GELLO_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 export GELLO_RUNS_DIR="${GELLO_RUNS_DIR:-/mnt/d/pi0-on-a-budget-runs}"
 export OPENPI_DIR="${OPENPI_DIR:-$HOME/projects/openpi}"
 

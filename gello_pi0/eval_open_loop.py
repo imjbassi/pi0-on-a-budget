@@ -17,7 +17,7 @@ the open-loop vs closed-loop comparison needs:
     condition            episode's --condition label (e.g. block_left)
     gripper_transition   recorded gripper moves > 30% of its range within the chunk
     moving / static      recorded mean joint speed over the chunk above / below 15 deg/s
-    near_limit           any recorded joint within 10 deg of its limit in the chunk
+    near_limit           any recorded arm joint within 10 deg of its limit in the chunk
 
     cd ~/projects/openpi
     uv run python -m gello_pi0.eval_open_loop --config gello_lora \
@@ -52,8 +52,9 @@ def tag_chunk(target_deg, fps, robot):
         tags.append("static")
     if np.ptp(grip_model) > GRIPPER_TRANSITION:
         tags.append("gripper_transition")
-    lo, hi = np.array(robot.joint_min_deg), np.array(robot.joint_max_deg)
-    if np.any(target_deg - lo < NEAR_LIMIT_DEG) or np.any(hi - target_deg < NEAR_LIMIT_DEG):
+    lo, hi = np.array(robot.joint_min_deg)[:3], np.array(robot.joint_max_deg)[:3]
+    arm_deg = target_deg[:, :3]                               # gripper open/closed sit on its limits
+    if np.any(arm_deg - lo < NEAR_LIMIT_DEG) or np.any(hi - arm_deg < NEAR_LIMIT_DEG):
         tags.append("near_limit")
     return tags
 
