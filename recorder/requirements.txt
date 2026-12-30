@@ -1,7 +1,10 @@
-pyserial
-opencv-python
-numpy
-Pillow
-msgpack
-websockets
-pytest
+# Windows/macOS recorder, dashboard, closed-loop client and analysis env.
+# Exact pins: these are the versions the test suite was last run against
+# (Windows 11, Python 3.14.2, 2026-12-30) and that CI exercises on Python 3.12.
+# numpy 2.4 requires Python >= 3.11; see README "Tests".
+pyserial==3.5
+opencv-python==4.13.0.92
+numpy==2.4.2
+pillow==12.1.1
+msgpack==1.2.2
+websockets==16.1

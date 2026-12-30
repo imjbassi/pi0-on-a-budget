@@ -12,6 +12,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
 
 from gello_pi0 import conventions  # noqa: E402
+from gello_pi0 import convert_to_lerobot as convert  # noqa: E402
 from gello_pi0 import episodes as eps  # noqa: E402
 
 FAKE_ROBOT = conventions.RobotConvention(gripper_open_deg=20, gripper_closed_deg=160)
@@ -158,3 +159,31 @@ def test_fake_episodes_load_and_resample(tmp_path):
                              "--outdir", str(out), "--overwrite"], capture_output=True, text=True)
     assert result.returncode != 0 and "real episodes" in result.stderr
     assert os.path.exists(metas[0])
+
+
+# ------------------------------------------------- conversion output guard
+
+def test_conversion_refuses_to_clobber_heldout_or_report(tmp_path):
+    local = tmp_path / "local"
+    local.mkdir()
+    (local / "gello_heldout").mkdir()
+    (local / "gello_conversion.json").write_text("{}")
+
+    with pytest.raises(SystemExit, match="--overwrite"):
+        convert.prepare_outputs(tmp_path, "gello", overwrite=False)
+    # A refused run must leave every existing artifact untouched.
+    assert (local / "gello_heldout").is_dir()
+    assert (local / "gello_conversion.json").exists()
+
+    removed = convert.prepare_outputs(tmp_path, "gello", overwrite=True)
+    assert len(removed) == 2
+    assert not (local / "gello_heldout").exists()
+    assert not (local / "gello_conversion.json").exists()
+    # A fresh name has nothing to remove and never needs --overwrite.
+    assert convert.prepare_outputs(tmp_path, "another", overwrite=False) == []
+
+
+def test_policy_client_caps_message_size():
+    from gello_pi0 import policy_client
+
+    assert 0 < policy_client.MAX_MESSAGE_BYTES <= 16 * 1024 * 1024

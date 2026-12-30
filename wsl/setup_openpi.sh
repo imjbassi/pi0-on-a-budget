@@ -20,11 +20,21 @@ if ! nvidia-smi --query-gpu=name,memory.total --format=csv,noheader; then
 fi
 
 # --------------------------------------------------------------------- uv
-if ! command -v uv >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/uv" ]; then
-    log "installing uv"
-    curl -LsSf https://astral.sh/uv/install.sh | sh
+if ! command -v git >/dev/null 2>&1; then
+    echo "[FAIL] git is not installed. Install it with: sudo apt-get install -y git" >&2
+    exit 1
 fi
-export PATH="$HOME/.local/bin:$PATH"
+if ! command -v uv >/dev/null 2>&1; then
+    if [ -x "$HOME/.local/bin/uv" ]; then
+        export PATH="$HOME/.local/bin:$PATH"
+    else
+        echo "[FAIL] uv is not installed." >&2
+        echo "       Install it yourself from the official instructions:" >&2
+        echo "         https://docs.astral.sh/uv/getting-started/installation/" >&2
+        echo "       This script does not download and pipe a remote installer into a shell." >&2
+        exit 1
+    fi
+fi
 
 # ----------------------------------------------------------------- openpi
 if [ ! -d "$OPENPI_DIR/.git" ]; then
@@ -39,6 +49,10 @@ if [ -n "$OPENPI_REV" ]; then
 fi
 git submodule update --init --recursive
 log "openpi at commit $(git rev-parse HEAD)"
+if [ -n "$OPENPI_REV" ] && [ "$(git rev-parse HEAD)" != "$OPENPI_REV" ]; then
+    echo "[FAIL] openpi checkout is $(git rev-parse HEAD), expected pinned $OPENPI_REV" >&2
+    exit 1
+fi
 
 log "uv sync (large download: JAX CUDA, PyTorch, LeRobot)"
 GIT_LFS_SKIP_SMUDGE=1 uv sync

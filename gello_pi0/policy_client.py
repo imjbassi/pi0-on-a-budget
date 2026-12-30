@@ -15,6 +15,8 @@ import time
 import msgpack
 import numpy as np
 
+MAX_MESSAGE_BYTES = 16 * 1024 * 1024  # cap inbound frames at 16 MiB
+
 
 def _pack_array(obj):
     if isinstance(obj, (np.ndarray, np.generic)) and obj.dtype.kind in ("V", "O", "c"):
@@ -45,14 +47,19 @@ class PolicyClient:
         deadline = time.time() + connect_timeout_s
         while True:
             try:
-                self.ws = websockets.sync.client.connect(uri, compression=None, max_size=None)
+                self.ws = websockets.sync.client.connect(
+                    uri, compression=None, max_size=MAX_MESSAGE_BYTES
+                )
                 break
             except (ConnectionRefusedError, OSError):
                 if time.time() > deadline:
                     raise
                 print(f"[client] waiting for policy server at {uri} ...", flush=True)
                 time.sleep(3)
-        self.metadata = unpackb(self.ws.recv())
+        metadata = unpackb(self.ws.recv())
+        if not isinstance(metadata, dict):
+            raise RuntimeError(f"policy server sent an unexpected metadata frame: {metadata!r}")
+        self.metadata = metadata
 
     def infer(self, obs):
         self.ws.send(packb(obs))

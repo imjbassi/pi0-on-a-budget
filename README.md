@@ -1,15 +1,25 @@
 # pi0-on-a-budget
 
-Fine-tuning Physical Intelligence's [π0-FAST](https://github.com/Physical-Intelligence/openpi)
-with LoRA on a consumer RTX 4070 (12 GB), using demonstrations from
+Working toward fine-tuning Physical Intelligence's
+[π0-FAST](https://github.com/Physical-Intelligence/openpi) with LoRA on a consumer
+RTX 4070 (12 GB), using demonstrations from
 [gello-lite](https://github.com/imjbassi/gello-lite), a custom-built,
 **3D-printed 4-DOF EEZYbotARM** with a potentiometer leader and hobby-servo
-follower, then evaluating open-loop vs closed-loop.
+follower, then comparing open-loop vs closed-loop control.
+
+**Current status:** the recorder, data converter, training wrappers, shadow-mode
+dashboard and safety-limited closed-loop controller are built and tested on fake
+hardware and dry runs, and the real base π0-FAST checkpoint has been served in
+shadow mode (predictions displayed, never executed). **No real episodes have
+been recorded yet and no fine-tuning has been measured**, so there is no trained
+policy and no real-data open-loop vs closed-loop result. The Status table below
+is the authoritative account.
 
 ![Live π0-FAST shadow-policy dashboard showing the Logitech Brio 101 camera, Arduino joint telemetry, RTX action predictions, latency, safety state, and inference timeline](docs/images/shadow-dashboard.png)
 
 *Real Mac-to-RTX shadow run with the Logitech Brio 101 and EEZYbotARM. The
-policy predictions are displayed but deliberately not executed.*
+policy predictions are displayed but deliberately not executed. The screenshot
+is a historical artifact; RESULTS.md is the written record of the shadow run.*
 
 Negative results are documented as results. Measured numbers live in [RESULTS.md](RESULTS.md).
 
@@ -72,7 +82,7 @@ failed with `OS error 12: ENOMEM` on this machine.
 
 ### 1. Record (Windows)
 ```
-pip install -r recorder/requirements.txt
+pip install -r recorder/requirements.txt   # pinned; Python 3.11+ (numpy 2.4)
 python recorder/record_episode.py --list-cameras
 python recorder/record_episode.py --port COM3 --camera 0 --camera-label "Logitech Brio 101" --width 1280 --height 720 --fps 30 --task "pick up the red block" --condition block_left --outdir D:/pi0-on-a-budget-runs/episodes
 python recorder/sync_report.py D:/pi0-on-a-budget-runs/episodes
@@ -81,6 +91,10 @@ python recorder/sync_report.py D:/pi0-on-a-budget-runs/episodes
 split and is how open-loop and closed-loop results get compared per condition.
 
 ### 2. Convert + check (WSL)
+Prerequisites: `git` and `uv` installed by you from their official instructions
+(<https://docs.astral.sh/uv/getting-started/installation/>). `wsl/setup_openpi.sh`
+checks for them and exits with instructions if missing; it never downloads and
+pipes a remote installer into a shell.
 ```
 bash wsl/setup_openpi.sh                  # once
 bash wsl/run.sh python -m gello_pi0.convert_to_lerobot --episodes /mnt/d/pi0-on-a-budget-runs/episodes --robot-config "$PWD/config/robot.json" --name gello
@@ -124,6 +138,11 @@ The SG90/MG90S servos have no encoder feedback, so neither value is a measured p
 joint angle. No visual joint tracking is required. It also does not invent a
 natural-language chain of thought: π0-FAST returns an action chunk, and that real
 chunk is what the policy panel reports.
+
+The policy client caps inbound websocket frames at 16 MiB. The policy server itself
+is unauthenticated: run it only on a trusted network. The dashboard binds
+`127.0.0.1` by default and accepts only JSON POSTs; the software stop is not an
+emergency stop.
 
 To inspect a real camera and Arduino on macOS without loading a policy or
 sending motion commands, use monitor-only mode (servo power may remain
@@ -220,7 +239,21 @@ python -m gello_pi0.analyze --open-loop run1_2999=<.../2999/open_loop/summary.js
 ```
 
 ### Tests
-`python -m pytest tests` (Windows, no hardware). `loadback_check` is the WSL-side test.
+No hardware, GPU, or LeRobot needed:
+```
+pip install -r recorder/requirements-dev.txt
+python -m pytest tests
+```
+`recorder/requirements.txt` (runtime) and `recorder/requirements-dev.txt` (adds
+pytest) are pinned. The pins were last exercised on Windows 11 with Python 3.14.2;
+CI runs the same tests on Ubuntu with Python 3.12 and 3.14
+(`.github/workflows/tests.yml`, read-only token). numpy 2.4 requires Python 3.11+.
+Tests cover serial-line parsing, episode numbering with orphaned metadata/frames,
+end-to-end recording on fake serial/camera, sync reports, the conversion overwrite
+guard and resampling math, the policy wire format, dashboard state, and the
+closed-loop limits and shadow mode. Real Arduino/camera hardware, the firmware and
+closed-loop behaviour on the real arm are not covered by CI and remain unvalidated.
+`loadback_check` is the WSL-side test (needs the openpi/LeRobot environment).
 
 ## Logitech Brio 101 camera
 
@@ -243,3 +276,18 @@ numeric `--camera` index still selects the hardware.
 Frames are paired with joint commands by **arrival time** on the PC. The camera's
 own delay is deliberately not subtracted: `closed_loop.py` pairs the newest frame
 with the current command the same way, so training matches deployment.
+
+## Licensing
+
+Copyright (c) 2026 Jaiveer Bassi.
+
+- **Code** (`recorder/`, `gello_pi0/`, `closedloop/`, `tools/`, `wsl/`, `tests/`,
+  the Arduino sketches, and CI) is licensed under the **MIT License** — see
+  [LICENSE](LICENSE).
+- **Documentation, figures and written results** (`README.md`, `RESULTS.md`,
+  `docs/images/`) are licensed under **Creative Commons Attribution 4.0
+  International** — see [LICENSE-CC-BY-4.0](LICENSE-CC-BY-4.0).
+- **Third-party**: openpi is cloned at a pinned commit and not redistributed here
+  (Apache-2.0; model weights are subject to their upstream terms, including the
+  Gemma Terms of Use); gello-lite is a separate repository and its own terms
+  apply. Recorded episodes, datasets and checkpoints are not committed.

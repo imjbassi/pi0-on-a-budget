@@ -52,6 +52,17 @@ def test_episode_numbering_continues(tmp_path):
     assert rec.next_episode_index(tmp_path) == 6
 
 
+def test_orphan_metadata_or_frames_cannot_be_overwritten(tmp_path):
+    """An interrupted session may leave only meta/frames behind; never reuse its index."""
+    (tmp_path / "episode_0007_meta.json").write_text("{}")
+    assert rec.next_episode_index(tmp_path) == 8
+    (tmp_path / "episode_0007_meta.json").unlink()
+    (tmp_path / "episode_0002_frames").mkdir()
+    assert rec.next_episode_index(tmp_path) == 3
+    (tmp_path / "episode_0004_frames.csv").write_text("frame_index\n")
+    assert rec.next_episode_index(tmp_path) == 5
+
+
 # ------------------------------------------------------------ end to end
 
 def make_recorder(outdir, fps=30.0):

@@ -1,0 +1,3 @@
+# Test-only dependencies (kept out of the recorder runtime env).
+-r requirements.txt
+pytest==9.1.1

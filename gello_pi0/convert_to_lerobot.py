@@ -71,6 +71,39 @@ def load_frame(path):
         return conventions.preprocess_image(np.asarray(img.convert("RGB")), bgr=False)
 
 
+def output_paths(hf_home, name):
+    """Every artifact one conversion with this name writes (both splits + report)."""
+    return [
+        hf_home / "local" / name,
+        hf_home / "local" / f"{name}_heldout",
+        hf_home / "local" / f"{name}_conversion.json",
+    ]
+
+
+def prepare_outputs(hf_home, name, overwrite):
+    """Refuse to clobber any existing output unless --overwrite is explicit.
+
+    Besides the training dataset, this covers the held-out dataset and the
+    conversion report. An earlier version only checked the training repo, so a
+    run that re-used a name could silently replace those even without
+    --overwrite, and a stale held-out dataset could survive when the new split
+    had no held-out episodes. On --overwrite, every old output is removed up
+    front so nothing stale is left behind.
+    """
+    existing = [path for path in output_paths(hf_home, name) if path.exists()]
+    if existing and not overwrite:
+        raise SystemExit(
+            "Conversion output already exists (use --overwrite): "
+            + ", ".join(str(path) for path in existing)
+        )
+    for path in existing:
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
+    return existing
+
+
 def write_dataset(repo_id, resampled, robot, fps, root):
     # Imported here so the rest of this module (and its tests) work without LeRobot.
     from lerobot.common.datasets.lerobot_dataset import LeRobotDataset
@@ -126,8 +159,7 @@ def main(argv=None):
     repo_train = f"local/{args.name}"
     repo_heldout = f"local/{args.name}_heldout"
     report_path = HF_LEROBOT_HOME / f"local/{args.name}_conversion.json"
-    if (HF_LEROBOT_HOME / repo_train).exists() and not args.overwrite:
-        raise SystemExit(f"{HF_LEROBOT_HOME / repo_train} exists (use --overwrite)")
+    prepare_outputs(HF_LEROBOT_HOME, args.name, args.overwrite)
 
     report = {
         "repo_id_train": repo_train,

@@ -65,6 +65,12 @@ def parse_line(line):
 
 
 def next_episode_index(outdir):
+    """Continue after every existing episode artifact, not just joint CSVs.
+
+    A session interrupted after writing metadata or a frames directory (but
+    before the joint CSV) must not have its index reused: that would overwrite
+    the orphaned metadata on the next recording.
+    """
     indices = [
         int(m.group(1))
         for path in glob.glob(os.path.join(outdir, "episode_*"))
